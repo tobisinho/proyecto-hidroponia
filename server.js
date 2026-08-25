@@ -679,8 +679,10 @@ io.on(
 // SERVIDOR
 // ==========================================
 
+const puertoServidor = process.env.PORT || 3000;
+
 server.listen(
-    3000,
+    puertoServidor,
     () => {
 
         guardarEvento(
