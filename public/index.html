@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor Hidropónico</title>
+
+   <link rel="stylesheet" href="css/style.css">    <link rel="stylesheet" href="css/filtros-alertas.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+
+<body>
+
+<div id="contenedor-notificaciones" class="notificaciones-contenedor"></div>
+
+<div class="container">
+
+<header>
+
+    <h1>🌱 Sistema de Monitoreo Hidropónico</h1>
+
+    <div class="header-right">
+
+        <button id="btnRegistros">
+            📋 Registros
+        </button>
+
+        <div id="conexion" class="conexion offline">
+            🔴 Desconectado
+        </div>
+
+    </div>
+
+</header>
+
+    <section class="cards">
+
+    <div class="card principal">
+        <h2>🧪 pH</h2>
+        <div id="ph" class="ph">--</div>
+        <span id="estado">Esperando...</span>
+    </div>
+
+    <div class="card principal">
+        <h2>⚡ Conductividad Eléctrica</h2>
+        <div id="ec" class="ph">--</div>
+        <span id="estadoEC">Esperando...</span>
+    </div>
+
+    <div class="card">
+        <h2>🌡 Temperatura del Agua</h2>
+        <div id="tempAgua" class="valor">-- °C</div>
+    </div>
+
+    <div class="card">
+        <h2>🚰 Nivel del Agua</h2>
+
+        <div class="barraNivel">
+
+            <div id="nivelBarra" class="nivel"></div>
+
+        </div>
+
+        <span id="nivelTexto">0%</span>
+
+    </div>
+
+    <div class="card">
+        <h2>🌡 Temperatura Ambiente</h2>
+        <div id="tempAmbiente" class="valor">-- °C</div>
+    </div>
+
+    <div class="card mobile-humidity-card">
+        <h2>💦 Humedad</h2>
+        <div id="humedad" class="valor">-- %</div>
+    </div>
+
+    <div class="card">
+        <h2>🕒 Última lectura</h2>
+        <div id="hora">--:--:--</div>
+    </div>
+
+    <div class="card alert-summary-card">
+        <h2>🔔 Alertas</h2>
+        <div id="alertasMini" class="alert-mini-badge">Sin alertas</div>
+        <button id="btnAlertas" class="alert-open-btn" type="button">🔔 Ver alertas</button>
+        <button id="btnMuteNotificaciones" class="alert-mute-btn" type="button" title="Silenciar notificaciones">🔊</button>
+    </div>
+
+</section>
+
+    <section class="card chart-card">
+
+        <div class="chart-header">
+            <div class="chart-title">
+                <span id="chartBadge" class="chart-badge"></span>
+                <span id="chartName">pH</span>
+            </div>
+            <div class="chart-navigation">
+                <button id="chartPrev" class="chart-nav">◀</button>
+                <button id="chartNext" class="chart-nav">▶</button>
+            </div>
+        </div>
+
+        <canvas id="grafico"></canvas>
+
+    </section>
+
+</div>
+
+<div id="modalAlertas" class="modal alert-modal">
+
+    <div class="modal-content alert-modal-content">
+
+        <span id="cerrarAlertas" class="close">&times;</span>
+
+        <h2>🔔 Alertas del sistema</h2>
+
+        <div class="filtro-alertas">
+            <button class="filtro-btn filtro-activo" data-filtro="todos">Todas</button>
+            <button class="filtro-btn" data-filtro="danger">🔴 Peligro</button>
+            <button class="filtro-btn" data-filtro="warning">🟡 Advertencia</button>
+            <button class="filtro-btn" data-filtro="success">🟢 Recuperadas</button>
+        </div>
+
+        <div id="alertasModalLista" class="alert-list modal-alert-list"></div>
+
+        <div class="alert-history-box">
+            <div class="alert-history-title">Historial reciente</div>
+            <ul id="alertasModalHistorial" class="alert-history"></ul>
+        </div>
+
+    </div>
+
+</div>
+
+<section class="card">
+
+    <h2>📋 Registro de mediciones</h2>
+
+    <div class="logs">
+
+        <table id="tablaLogs">
+
+            <thead>
+
+                <tr>
+
+                    <th>Hora</th>
+                    <th>pH</th>
+                    <th>Voltaje (V)</th>
+                    <th>EC (mS/cm)</th>
+                    <th>Temp. Agua (°C)</th>
+                    <th>Temp. Ambiente (°C)</th>
+                    <th>Nivel (%)</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</section>
+
+<div id="modalRegistros" class="modal">
+
+    <div class="modal-content">
+
+        <span id="cerrarModal" class="close">&times;</span>
+
+        <h2>📋 Registros</h2>
+
+        <div class="tabs">
+
+            <button class="tab active" data-tab="ph">🧪 pH</button>
+            <button class="tab" data-tab="voltaje">💡 Voltaje</button>
+            <button class="tab" data-tab="ec">⚡ EC</button>
+            <button class="tab" data-tab="tempagua">🌡 Temp. Agua</button>
+            <button class="tab" data-tab="tempamb">🌡 Temp. Ambiente</button>
+            <button class="tab" data-tab="nivelagua">🚰 Nivel del agua</button>
+            <button class="tab" data-tab="eventos">📅 Eventos</button>       
+
+        </div>
+
+        <div class="filtros">
+
+            <button class="filtro active" data-filtro="TODOS">📋 Todos</button>
+
+            <button class="filtro" data-filtro="OPTIMO">🟢 Óptimos</button>
+
+            <button class="filtro" data-filtro="ACEPTABLE">🟡 Aceptables</button>
+
+            <button class="filtro" data-filtro="PELIGRO">🔴 Peligro</button>
+
+        </div>
+
+        <div class="tabla-container">
+
+            <table>
+
+                <thead id="tablaEncabezado">
+
+                    <tr>
+
+                        <th>Fecha y hora</th>
+                        <th>Valor</th>
+                        <th>Estado</th>
+
+                    </tr>
+
+                </thead>
+
+                <tbody id="tablaModal">
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script src="js/notificaciones.js"></script>
+<script src="js/grafico.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
