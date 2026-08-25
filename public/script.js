@@ -502,12 +502,6 @@ btnRegistros.onclick = () => {
 
     modal.style.display = "flex";
 
-    // Guardar automáticamente la última lectura en el momento
-    // de abrir el modal para que aparezca en el registro.
-    if (ultimoRegistro) {
-        socket.emit("guardarMedicion", ultimoRegistro);
-    }
-
     actualizarTabla();
 
 }
@@ -713,6 +707,38 @@ if (registro.estado === "OPTIMO") {
                 fila.innerHTML = `
     <td>${registro.fecha} ${registro.hora}</td>
     <td>${registro.tempAmbiente} °C</td>
+    <td>${registro.estado}</td>
+`;
+
+                if (registro.estado === "OPTIMO") {
+
+                    fila.style.backgroundColor = "rgba(0,255,0,0.12)";
+
+                } else if (registro.estado === "ACEPTABLE") {
+
+                    fila.style.backgroundColor = "rgba(255,255,0,0.12)";
+
+                } else if (registro.estado === "PELIGRO") {
+
+                    fila.style.backgroundColor = "rgba(255,0,0,0.12)";
+
+                }
+
+                tablaModal.appendChild(fila);
+
+            });
+
+        }
+
+        if (pestañaActual === "humedad") {
+
+            datosFiltrados.forEach(registro => {
+
+                const fila = document.createElement("tr");
+
+                fila.innerHTML = `
+    <td>${registro.fecha} ${registro.hora}</td>
+    <td>${registro.humedad} %</td>
     <td>${registro.estado}</td>
 `;
 

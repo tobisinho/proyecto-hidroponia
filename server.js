@@ -12,6 +12,8 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
+app.use(express.json());
+
 // ==========================================
 // ARCHIVOS
 // ==========================================
@@ -397,6 +399,48 @@ app.use(
     "/api",
     apiRoutes
 );
+
+// ==========================================
+// ESP32 - WI-FI / HTTP
+// ==========================================
+
+app.post("/api/mediciones", (req, res) => {
+
+    const datos = req.body || {};
+    const valores = [
+        datos.ph,
+        datos.voltaje,
+        datos.tempAmbiente,
+        datos.humedad,
+        datos.tempAgua,
+        datos.nivel,
+        datos.ec
+    ];
+
+    if (valores.some((valor) => typeof valor !== "number" || Number.isNaN(valor))) {
+        return res.status(400).json({
+            error: "La medición contiene valores inválidos."
+        });
+    }
+
+    const medicion = {
+        ph: datos.ph,
+        voltaje: datos.voltaje,
+        estado: calcularEstadoPH(datos.ph),
+        ec: datos.ec / 1000,
+        tempAgua: datos.tempAgua,
+        tempAmbiente: datos.tempAmbiente,
+        humedad: datos.humedad,
+        nivel: Math.round(Math.max(0, Math.min(100, (datos.nivel / 4095) * 100)))
+    };
+
+    procesarDatos(medicion);
+
+    res.status(201).json({
+        ok: true,
+        modo
+    });
+});
 
 // ==========================================
 // ESP32 - PUERTO SERIE

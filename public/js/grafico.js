@@ -56,6 +56,9 @@ const metricConfig = {
 
 const metricKeys = ["ph", "ec", "tempAgua", "tempAmbiente", "nivel"];
 let metricActual = "ph";
+const maxPuntosGrafico = 60;
+const intervaloRenderGrafico = 5000;
+let ultimoRenderGrafico = 0;
 
 const canvas = document.getElementById("grafico");
 const ctx = canvas.getContext("2d");
@@ -72,8 +75,8 @@ const chart = new Chart(ctx, {
             borderWidth: 3,
             fill: true,
             tension: 0.35,
-            pointRadius: 3,
-            pointHoverRadius: 6
+            pointRadius: 0,
+            pointHoverRadius: 4
         }]
     },
     options: {
@@ -160,11 +163,17 @@ window.actualizarGrafico = function(datos) {
     valores.tempAmbiente.push(Number(datos.tempAmbiente));
     valores.nivel.push(Number(datos.nivel));
 
-    if (labels.length > 100) {
+    if (labels.length > maxPuntosGrafico) {
         labels.shift();
         metricKeys.forEach(key => valores[key].shift());
     }
 
+    const ahora = Date.now();
+    if (ahora - ultimoRenderGrafico < intervaloRenderGrafico) {
+        return;
+    }
+
+    ultimoRenderGrafico = ahora;
     chart.data.labels = labels;
     chart.data.datasets[0].data = valores[metricActual];
     chart.update();

@@ -6,6 +6,17 @@ const router = express.Router();
 
 const archivoMediciones = path.join(__dirname, "..", "data", "mediciones.csv");
 const archivoEventos = path.join(__dirname, "..", "data", "eventos.csv");
+const LIMITE_REGISTROS_POR_DEFECTO = 300;
+
+function obtenerLimite(req) {
+    const limiteSolicitado = Number.parseInt(req.query.limit, 10);
+
+    if (!Number.isInteger(limiteSolicitado) || limiteSolicitado < 1) {
+        return LIMITE_REGISTROS_POR_DEFECTO;
+    }
+
+    return Math.min(limiteSolicitado, 1000);
+}
 
 // ==========================
 // MEDICIONES
@@ -21,9 +32,11 @@ router.get("/mediciones", (req, res) => {
             });
         }
 
+        const limite = obtenerLimite(req);
         const lineas = data
             .split("\n")
-            .filter(l => l.trim() !== "");
+            .filter(l => l.trim() !== "")
+            .slice(-limite);
 
         const registros = lineas.map(linea => {
 
@@ -66,9 +79,11 @@ router.get("/eventos", (req, res) => {
             });
         }
 
+        const limite = obtenerLimite(req);
         const lineas = data
             .split("\n")
-            .filter(l => l.trim() !== "");
+            .filter(l => l.trim() !== "")
+            .slice(-limite);
 
         const eventos = lineas.map(linea => {
 
