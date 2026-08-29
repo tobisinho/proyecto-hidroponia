@@ -4,6 +4,7 @@ const path = require("path");
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
+const webpush = require("web-push");
 
 const apiRoutes = require("./routes/api");
 const { SerialPort, ReadlineParser } = require("serialport");
@@ -249,6 +250,8 @@ function procesarDatos(datos) {
 
     // Mandar datos a la página
 
+    evaluarAlertasPush(datos);
+
     io.emit(
         "phData",
         datos
@@ -390,6 +393,29 @@ app.get(
 app.use(
     express.static("public")
 );
+
+app.get("/api/push/public-key", (req, res) => {
+    if (!vapidConfigurado) {
+        return res.status(503).json({ error: "Web Push no está configurado en el servidor." });
+    }
+
+    res.json({ publicKey: process.env.VAPID_PUBLIC_KEY });
+});
+
+app.post("/api/push/subscribe", (req, res) => {
+    const suscripcion = req.body;
+    if (!suscripcion || typeof suscripcion.endpoint !== "string" || !suscripcion.keys) {
+        return res.status(400).json({ error: "Suscripción Push inválida." });
+    }
+
+    const existe = suscripcionesPush.some((item) => item.endpoint === suscripcion.endpoint);
+    if (!existe) {
+        suscripcionesPush.push(suscripcion);
+        guardarSuscripcionesPush();
+    }
+
+    res.status(201).json({ ok: true });
+});
 
 // ==========================================
 // API
@@ -786,3 +812,110 @@ server.listen(
 
     }
 );
+
+const archivoSuscripcionesPush = process.env.PUSH_SUBSCRIPTIONS_FILE || path.join(
+    __dirname,
+    "data",
+    "push-subscriptions.json"
+);
+
+let suscripcionesPush = [];
+const alertasActivasPush = new Map();
+
+if (fs.existsSync(archivoSuscripcionesPush)) {
+    try {
+        const contenido = fs.readFileSync(archivoSuscripcionesPush, "utf8");
+        suscripcionesPush = JSON.parse(contenido);
+        if (!Array.isArray(suscripcionesPush)) suscripcionesPush = [];
+    } catch (error) {
+        console.error("No se pudieron leer las suscripciones Push:", error.message);
+    }
+}
+
+const vapidConfigurado = Boolean(
+    process.env.VAPID_PUBLIC_KEY &&
+    process.env.VAPID_PRIVATE_KEY &&
+    process.env.VAPID_SUBJECT
+);
+
+if (vapidConfigurado) {
+    webpush.setVapidDetails(
+        process.env.VAPID_SUBJECT,
+        process.env.VAPID_PUBLIC_KEY,
+        process.env.VAPID_PRIVATE_KEY
+    );
+} else {
+    console.warn("⚠️ Web Push desactivado: faltan variables VAPID.");
+}
+
+function guardarSuscripcionesPush() {
+    fs.writeFile(
+        archivoSuscripcionesPush,
+        JSON.stringify(suscripcionesPush, null, 2),
+        (error) => {
+            if (error) console.error("No se pudieron guardar las suscripciones Push:", error.message);
+        }
+    );
+}
+
+function eliminarSuscripcionPush(endpoint) {
+    suscripcionesPush = suscripcionesPush.filter((suscripcion) => suscripcion.endpoint !== endpoint);
+    guardarSuscripcionesPush();
+}
+
+function enviarPushAlerta(alerta) {
+    if (!vapidConfigurado || suscripcionesPush.length === 0) return;
+
+    const payload = JSON.stringify({
+        title: `Monitor Hidropónico: ${alerta.nivel === "danger" ? "Alerta" : alerta.nivel === "warning" ? "Advertencia" : "Recuperado"}`,
+        body: `${alerta.label}: ${alerta.mensaje}`,
+        tag: `hidroponia-${alerta.key}`
+    });
+
+    suscripcionesPush.slice().forEach((suscripcion) => {
+        webpush.sendNotification(suscripcion, payload).catch((error) => {
+            if (error.statusCode === 404 || error.statusCode === 410) {
+                eliminarSuscripcionPush(suscripcion.endpoint);
+            } else {
+                console.error("Error enviando Web Push:", error.message);
+            }
+        });
+    });
+}
+
+function formatearAlertaPush(valor, unidad, decimales = 2) {
+    const numero = Number(valor);
+    if (!Number.isFinite(numero)) return "--";
+    return `${numero.toFixed(decimales)}${unidad}`;
+}
+
+function evaluarAlertasPush(datos) {
+    const sensores = [
+        { key: "ph", value: Number(datos.ph), label: "pH", normal: (v) => v >= 5.5 && v <= 6.5, warning: (v) => (v > 6.5 && v <= 7.5) || (v >= 4.8 && v < 5.5), warningMessage: (v) => `pH fuera del rango óptimo — ${formatearAlertaPush(v, "")}`, dangerMessage: (v) => `pH crítico — ${formatearAlertaPush(v, "")}` },
+        { key: "ec", value: Number(datos.ec), label: "EC", normal: (v) => v >= 1.5 && v <= 2.2, warning: (v) => (v >= 1.2 && v < 1.5) || (v > 2.2 && v <= 2.6), warningMessage: (v) => `EC fuera del rango óptimo — ${formatearAlertaPush(v, " mS/cm")}`, dangerMessage: (v) => `EC crítica — ${formatearAlertaPush(v, " mS/cm")}` },
+        { key: "tempAgua", value: Number(datos.tempAgua), label: "Temperatura del agua", normal: (v) => v >= 18 && v <= 24, warning: (v) => (v >= 16 && v < 18) || (v > 24 && v <= 26), warningMessage: (v) => `Temperatura del agua elevada — ${formatearAlertaPush(v, " °C", 1)}`, dangerMessage: (v) => `Temperatura del agua crítica — ${formatearAlertaPush(v, " °C", 1)}` },
+        { key: "tempAmbiente", value: Number(datos.tempAmbiente), label: "Temperatura ambiente", normal: (v) => v >= 18 && v <= 28, warning: (v) => (v >= 15 && v < 18) || (v > 28 && v <= 32), warningMessage: (v) => `Temperatura ambiente elevada — ${formatearAlertaPush(v, " °C", 1)}`, dangerMessage: (v) => `Temperatura ambiente crítica — ${formatearAlertaPush(v, " °C", 1)}` },
+        { key: "humedad", value: Number(datos.humedad), label: "Humedad", normal: (v) => v >= 50 && v <= 80, warning: (v) => (v >= 40 && v < 50) || (v > 80 && v <= 90), warningMessage: (v) => `Humedad fuera de rango — ${formatearAlertaPush(v, " %", 1)}`, dangerMessage: (v) => `Humedad crítica — ${formatearAlertaPush(v, " %", 1)}` },
+        { key: "nivel", value: Number(datos.nivel), label: "Nivel de agua", normal: (v) => v > 60, warning: (v) => v >= 30 && v <= 60, warningMessage: (v) => `Nivel de agua bajo — ${formatearAlertaPush(v, " %", 0)}`, dangerMessage: (v) => `Nivel de agua crítico — ${formatearAlertaPush(v, " %", 0)}` }
+    ];
+
+    sensores.forEach((sensor) => {
+        if (!Number.isFinite(sensor.value)) return;
+        const nivel = sensor.normal(sensor.value) ? null : sensor.warning(sensor.value) ? "warning" : "danger";
+        const anterior = alertasActivasPush.get(sensor.key);
+
+        if (!nivel) {
+            if (anterior) {
+                alertasActivasPush.delete(sensor.key);
+                enviarPushAlerta({ key: sensor.key, label: sensor.label, nivel: "success", mensaje: `${sensor.label} normalizado — ${formatearAlertaPush(sensor.value, sensor.key === "nivel" ? " %" : "")}` });
+            }
+            return;
+        }
+
+        const mensaje = nivel === "warning" ? sensor.warningMessage(sensor.value) : sensor.dangerMessage(sensor.value);
+        if (!anterior || anterior.nivel !== nivel) {
+            alertasActivasPush.set(sensor.key, { nivel, mensaje });
+            enviarPushAlerta({ key: sensor.key, label: sensor.label, nivel, mensaje });
+        }
+    });
+}

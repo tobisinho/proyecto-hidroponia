@@ -5,6 +5,59 @@
 const notificacionesMostradas = new Map();
 let contadorNotificaciones = 0;
 
+function convertirClavePublica(clave) {
+    const relleno = "=".repeat((4 - clave.length % 4) % 4);
+    const base64 = (clave + relleno).replace(/-/g, "+").replace(/_/g, "/");
+    const datos = atob(base64);
+    return Uint8Array.from([...datos].map((caracter) => caracter.charCodeAt(0)));
+}
+
+window.activarNotificacionesPush = async function() {
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+        return { ok: false, motivo: "unsupported" };
+    }
+
+    const permiso = Notification.permission === "default"
+        ? await Notification.requestPermission()
+        : Notification.permission;
+
+    if (permiso !== "granted") {
+        return { ok: false, motivo: permiso };
+    }
+
+    try {
+        const registro = await navigator.serviceWorker.register("/service-worker.js");
+        const respuestaClave = await fetch("/api/push/public-key");
+        if (!respuestaClave.ok) {
+            return { ok: false, motivo: "vapid_missing" };
+        }
+
+        const { publicKey } = await respuestaClave.json();
+        let suscripcion = await registro.pushManager.getSubscription();
+        if (!suscripcion) {
+            suscripcion = await registro.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: convertirClavePublica(publicKey)
+            });
+        }
+
+        const respuestaSuscripcion = await fetch("/api/push/subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(suscripcion)
+        });
+
+        if (!respuestaSuscripcion.ok) {
+            return { ok: false, motivo: "subscribe_failed" };
+        }
+
+        return { ok: true };
+    } catch (error) {
+        console.error("No se pudo activar Push:", error);
+        return { ok: false, motivo: "error" };
+    }
+};
+
 function crearElementoNotificacion(alerta) {
     const div = document.createElement("div");
     div.className = `notificacion notificacion-${alerta.nivel}`;

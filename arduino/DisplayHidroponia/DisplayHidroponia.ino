@@ -3,6 +3,17 @@
 #include <DHT.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+
+// =========================
+// WI-FI / SERVIDOR
+// =========================
+
+const char* WIFI_SSID = "Estudiantes";
+const char* WIFI_PASSWORD = "educar_2018";
+const char* SERVER_URL = "https://proyecto-hidroponia.onrender.com/api/mediciones";
 
 // =========================
 // LCD
@@ -48,6 +59,7 @@ float temperaturaAgua;
 float temperaturaAmbiente;
 float humedad;
 float ph;
+float voltajePH;
 
 float tds;
 float ecEstimada;
@@ -61,12 +73,100 @@ int nivel;
 unsigned long tiempoSerial = 0;
 unsigned long tiempoLCD = 0;
 unsigned long tiempoDHT = 0;
+unsigned long tiempoWiFi = 0;
+unsigned long ultimoIntentoWiFi = 0;
 
 const unsigned long intervaloSerial = 1000;  // 1 segundo
 const unsigned long intervaloLCD = 2000;     // 2 segundos
 const unsigned long intervaloDHT = 2000;     // 2 segundos
+const unsigned long intervaloWiFi = 2000;    // 2 segundos
 
 int pantallaActual = 1;
+
+void conectarWiFi()
+{
+    Serial.print("Conectando a Wi-Fi");
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+    unsigned long inicio = millis();
+
+    while (WiFi.status() != WL_CONNECTED && millis() - inicio < 15000)
+    {
+        delay(500);
+        Serial.print(".");
+    }
+
+    Serial.println();
+
+    if (WiFi.status() == WL_CONNECTED)
+    {
+        Serial.print("Wi-Fi conectado. IP: ");
+        Serial.println(WiFi.localIP());
+    }
+    else
+    {
+        Serial.println("No se pudo conectar a Wi-Fi.");
+    }
+}
+
+void enviarMedicionWiFi()
+{
+    if (WiFi.status() != WL_CONNECTED || isnan(temperaturaAgua) ||
+        isnan(temperaturaAmbiente) || isnan(humedad) || isnan(ph))
+    {
+        return;
+    }
+
+    HTTPClient http;
+    WiFiClient cliente;
+    WiFiClientSecure clienteSeguro;
+
+    bool esHTTPS = String(SERVER_URL).startsWith("https://");
+
+    if (esHTTPS)
+    {
+        clienteSeguro.setInsecure();
+        clienteSeguro.setTimeout(5000);
+        http.begin(clienteSeguro, SERVER_URL);
+    }
+    else
+    {
+        cliente.setTimeout(5000);
+        http.begin(cliente, SERVER_URL);
+    }
+
+    http.setTimeout(5000);
+
+    http.addHeader("Content-Type", "application/json");
+
+    String payload = "{";
+    payload += "\"ph\":" + String(ph, 2);
+    payload += ",\"voltaje\":" + String(voltajePH, 3);
+    payload += ",\"tempAmbiente\":" + String(temperaturaAmbiente, 1);
+    payload += ",\"humedad\":" + String(humedad, 1);
+    payload += ",\"tempAgua\":" + String(temperaturaAgua, 1);
+    payload += ",\"nivel\":" + String(nivel);
+    payload += ",\"ec\":" + String(ecEstimada, 1);
+    payload += "}";
+
+    int codigoHTTP = http.POST(payload);
+
+    if (codigoHTTP > 0)
+    {
+        Serial.print("Servidor HTTP: ");
+        Serial.println(codigoHTTP);
+    }
+    else
+    {
+        Serial.print("Error enviando medicion: ");
+        Serial.println(http.errorToString(codigoHTTP));
+
+        WiFi.disconnect();
+    }
+
+    http.end();
+}
 
 // =========================
 // SETUP
@@ -76,6 +176,8 @@ void setup()
 {
     Serial.begin(115200);
 
+    WiFi.setAutoReconnect(true);
+
     analogReadResolution(12);   // ESP32: 0-4095
 
     lcd.init();
@@ -83,6 +185,8 @@ void setup()
 
     dht.begin();
     waterSensor.begin();
+
+    conectarWiFi();
 
     lcd.setCursor(0, 0);
     lcd.print("HIDROPONIA");
@@ -101,6 +205,12 @@ void setup()
 
 void loop()
 {
+    if (WiFi.status() != WL_CONNECTED && millis() - ultimoIntentoWiFi >= 10000)
+    {
+        ultimoIntentoWiFi = millis();
+        conectarWiFi();
+    }
+
     // =================================
     // TEMPERATURA DEL AGUA
     // =================================
@@ -148,7 +258,7 @@ void loop()
     float lecturaPH = sumaPH / (float)muestrasPH;
 
     // ADC ESP32: 12 bits / 3.3 V
-    float voltajePH = lecturaPH * 3.3 / 4095.0;
+    voltajePH = lecturaPH * 3.3 / 4095.0;
 
     // Fórmula original
     ph = -5.70 * voltajePH + calibration;
@@ -245,6 +355,12 @@ void loop()
         Serial.print("EC estimada: ");
         Serial.print(ecEstimada);
         Serial.println(" uS/cm");
+    }
+
+    if (millis() - tiempoWiFi >= intervaloWiFi)
+    {
+        tiempoWiFi = millis();
+        enviarMedicionWiFi();
     }
 
 

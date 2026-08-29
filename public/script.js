@@ -336,22 +336,71 @@ filtrosBtns.forEach(btn => {
 
 // Event listener para mute de notificaciones
 const btnMuteNotificaciones = document.getElementById("btnMuteNotificaciones");
-if (btnMuteNotificaciones) {
+
+async function actualizarEstadoBotonNotificaciones() {
+    if (!btnMuteNotificaciones) return;
+
+    const tieneSoporte = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+    const permiso = tieneSoporte ? Notification.permission : "denied";
+
+    if (permiso === "granted") {
+        try {
+            const registro = await navigator.serviceWorker.ready;
+            const suscripcion = await registro.pushManager.getSubscription();
+            if (suscripcion) {
+                notificacionesMuteadas = false;
+                btnMuteNotificaciones.classList.remove("mute-activo");
+                btnMuteNotificaciones.textContent = "🔊";
+                btnMuteNotificaciones.setAttribute("title", "Silenciar notificaciones");
+                return;
+            }
+        } catch (error) {
+            console.warn("No se pudo leer la suscripción Push:", error);
+        }
+    }
+
+    notificacionesMuteadas = true;
     btnMuteNotificaciones.classList.add("mute-activo");
     btnMuteNotificaciones.textContent = "🔇";
-    btnMuteNotificaciones.setAttribute("title", "Activar notificaciones");
+    btnMuteNotificaciones.setAttribute("title", permiso === "granted" ? "Activar notificaciones" : "Permitir notificaciones");
+}
 
-    btnMuteNotificaciones.addEventListener("click", () => {
-        notificacionesMuteadas = !notificacionesMuteadas;
-        btnMuteNotificaciones.classList.toggle("mute-activo");
-        btnMuteNotificaciones.setAttribute("title", notificacionesMuteadas ? "Activar notificaciones" : "Silenciar notificaciones");
+if (btnMuteNotificaciones) {
+    actualizarEstadoBotonNotificaciones();
+
+    btnMuteNotificaciones.addEventListener("click", async () => {
         if (notificacionesMuteadas) {
-            btnMuteNotificaciones.textContent = "🔇";
-            socket.emit("guardarEvento", "🔇 Notificaciones silenciadas");
-        } else {
+            if (window.activarNotificacionesPush) {
+                const resultado = await window.activarNotificacionesPush();
+                if (!resultado.ok) {
+                    const mensaje = resultado.motivo === "denied"
+                        ? "Notificaciones bloqueadas en el navegador"
+                        : resultado.motivo === "vapid_missing"
+                            ? "Falta configurar VAPID en el servidor"
+                            : "No se pudieron activar las notificaciones";
+
+                    btnMuteNotificaciones.classList.add("mute-activo");
+                    btnMuteNotificaciones.textContent = "🔇";
+                    btnMuteNotificaciones.setAttribute("title", mensaje);
+                    notificacionesMuteadas = true;
+                    socket.emit("guardarEvento", "⚠️ Activación de notificaciones fallida");
+                    return;
+                }
+            }
+
+            notificacionesMuteadas = false;
+            btnMuteNotificaciones.classList.remove("mute-activo");
             btnMuteNotificaciones.textContent = "🔊";
+            btnMuteNotificaciones.setAttribute("title", "Silenciar notificaciones");
             socket.emit("guardarEvento", "🔊 Notificaciones activadas");
+            return;
         }
+
+        notificacionesMuteadas = true;
+        btnMuteNotificaciones.classList.add("mute-activo");
+        btnMuteNotificaciones.textContent = "🔇";
+        btnMuteNotificaciones.setAttribute("title", "Activar notificaciones");
+        socket.emit("guardarEvento", "🔇 Notificaciones silenciadas");
     });
 }
 
