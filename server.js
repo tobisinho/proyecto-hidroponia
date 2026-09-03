@@ -1,6 +1,8 @@
 const fs = require("fs");
 const path = require("path");
 
+require("dotenv").config();
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -417,6 +419,17 @@ app.post("/api/push/subscribe", (req, res) => {
     res.status(201).json({ ok: true });
 });
 
+app.post("/api/push/unsubscribe", (req, res) => {
+    const { endpoint } = req.body || {};
+    if (!endpoint || typeof endpoint !== "string") {
+        return res.status(400).json({ error: "Endpoint inválido para desactivar Push." });
+    }
+
+    suscripcionesPush = suscripcionesPush.filter((item) => item.endpoint !== endpoint);
+    guardarSuscripcionesPush();
+    res.status(200).json({ ok: true });
+});
+
 // ==========================================
 // API
 // ==========================================
@@ -830,6 +843,16 @@ if (fs.existsSync(archivoSuscripcionesPush)) {
     } catch (error) {
         console.error("No se pudieron leer las suscripciones Push:", error.message);
     }
+}
+
+if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
+    const clavesVapid = webpush.generateVAPIDKeys();
+    process.env.VAPID_PUBLIC_KEY = clavesVapid.publicKey;
+    process.env.VAPID_PRIVATE_KEY = clavesVapid.privateKey;
+}
+
+if (!process.env.VAPID_SUBJECT) {
+    process.env.VAPID_SUBJECT = "mailto:admin@localhost";
 }
 
 const vapidConfigurado = Boolean(

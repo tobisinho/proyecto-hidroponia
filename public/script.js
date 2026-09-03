@@ -343,26 +343,30 @@ async function actualizarEstadoBotonNotificaciones() {
     const tieneSoporte = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
     const permiso = tieneSoporte ? Notification.permission : "denied";
 
-    if (permiso === "granted") {
+    let suscripcionActiva = false;
+
+    if (permiso === "granted" && "serviceWorker" in navigator) {
         try {
             const registro = await navigator.serviceWorker.ready;
-            const suscripcion = await registro.pushManager.getSubscription();
-            if (suscripcion) {
-                notificacionesMuteadas = false;
-                btnMuteNotificaciones.classList.remove("mute-activo");
-                btnMuteNotificaciones.textContent = "🔊";
-                btnMuteNotificaciones.setAttribute("title", "Silenciar notificaciones");
-                return;
-            }
+            suscripcionActiva = !!(await registro.pushManager.getSubscription());
         } catch (error) {
             console.warn("No se pudo leer la suscripción Push:", error);
+            suscripcionActiva = false;
         }
     }
 
-    notificacionesMuteadas = true;
-    btnMuteNotificaciones.classList.add("mute-activo");
-    btnMuteNotificaciones.textContent = "🔇";
-    btnMuteNotificaciones.setAttribute("title", permiso === "granted" ? "Activar notificaciones" : "Permitir notificaciones");
+    notificacionesMuteadas = !(permiso === "granted" && suscripcionActiva);
+
+    if (notificacionesMuteadas) {
+        btnMuteNotificaciones.classList.add("mute-activo");
+        btnMuteNotificaciones.textContent = "🔇";
+        btnMuteNotificaciones.setAttribute("title", permiso === "granted" ? "Activar notificaciones" : "Permitir notificaciones");
+        return;
+    }
+
+    btnMuteNotificaciones.classList.remove("mute-activo");
+    btnMuteNotificaciones.textContent = "🔊";
+    btnMuteNotificaciones.setAttribute("title", "Silenciar notificaciones");
 }
 
 if (btnMuteNotificaciones) {
@@ -373,11 +377,14 @@ if (btnMuteNotificaciones) {
             if (window.activarNotificacionesPush) {
                 const resultado = await window.activarNotificacionesPush();
                 if (!resultado.ok) {
-                    const mensaje = resultado.motivo === "denied"
+                    const motivo = resultado.motivo;
+                    const mensaje = motivo === "denied"
                         ? "Notificaciones bloqueadas en el navegador"
-                        : resultado.motivo === "vapid_missing"
+                        : motivo === "vapid_missing"
                             ? "Falta configurar VAPID en el servidor"
-                            : "No se pudieron activar las notificaciones";
+                            : motivo === "unsupported"
+                                ? "Este navegador no soporta notificaciones Push"
+                                : "No se pudieron activar las notificaciones";
 
                     btnMuteNotificaciones.classList.add("mute-activo");
                     btnMuteNotificaciones.textContent = "🔇";
@@ -388,12 +395,26 @@ if (btnMuteNotificaciones) {
                 }
             }
 
-            notificacionesMuteadas = false;
-            btnMuteNotificaciones.classList.remove("mute-activo");
-            btnMuteNotificaciones.textContent = "🔊";
-            btnMuteNotificaciones.setAttribute("title", "Silenciar notificaciones");
-            socket.emit("guardarEvento", "🔊 Notificaciones activadas");
+            await actualizarEstadoBotonNotificaciones();
+            if (!notificacionesMuteadas) {
+                socket.emit("guardarEvento", "🔊 Notificaciones activadas");
+            }
             return;
+        }
+
+        try {
+            const registro = await navigator.serviceWorker.ready;
+            const suscripcion = await registro.pushManager.getSubscription();
+            if (suscripcion) {
+                await suscripcion.unsubscribe();
+                await fetch("/api/push/unsubscribe", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ endpoint: suscripcion.endpoint })
+                });
+            }
+        } catch (error) {
+            console.warn("No se pudo desactivar la suscripción Push:", error);
         }
 
         notificacionesMuteadas = true;
@@ -505,7 +526,9 @@ else{
 
 }
 
-    voltaje.innerHTML = isNaN(voltajeValor) ? "--" : voltajeValor.toFixed(2) + " V";
+    if (voltaje) {
+        voltaje.innerHTML = isNaN(voltajeValor) ? "--" : voltajeValor.toFixed(2) + " V";
+    }
 
     hora.innerHTML = new Date().toLocaleTimeString();
 

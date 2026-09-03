@@ -12,6 +12,19 @@ function convertirClavePublica(clave) {
     return Uint8Array.from([...datos].map((caracter) => caracter.charCodeAt(0)));
 }
 
+async function limpiarRegistracionesPushViejas() {
+    if (!("serviceWorker" in navigator)) return false;
+
+    try {
+        const registros = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registros.map((registro) => registro.unregister()));
+        return true;
+    } catch (error) {
+        console.warn("No se pudieron limpiar los Service Workers antiguos:", error);
+        return false;
+    }
+}
+
 window.activarNotificacionesPush = async function() {
     if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
         return { ok: false, motivo: "unsupported" };
@@ -26,19 +39,39 @@ window.activarNotificacionesPush = async function() {
     }
 
     try {
-        const registro = await navigator.serviceWorker.register("/service-worker.js");
+        let registro = await navigator.serviceWorker.getRegistration("/service-worker.js");
+        if (!registro) {
+            registro = await navigator.serviceWorker.register("/service-worker.js");
+        }
+
+        await navigator.serviceWorker.ready;
+
         const respuestaClave = await fetch("/api/push/public-key");
         if (!respuestaClave.ok) {
             return { ok: false, motivo: "vapid_missing" };
         }
 
         const { publicKey } = await respuestaClave.json();
+        const applicationServerKey = convertirClavePublica(publicKey);
+
         let suscripcion = await registro.pushManager.getSubscription();
+
         if (!suscripcion) {
-            suscripcion = await registro.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: convertirClavePublica(publicKey)
-            });
+            try {
+                suscripcion = await registro.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey
+                });
+            } catch (error) {
+                console.warn("Subscribe falló, limpiando SW viejo y reintentando:", error);
+                await limpiarRegistracionesPushViejas();
+                const registroNuevo = await navigator.serviceWorker.register("/service-worker.js");
+                await navigator.serviceWorker.ready;
+                suscripcion = await registroNuevo.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey
+                });
+            }
         }
 
         const respuestaSuscripcion = await fetch("/api/push/subscribe", {
