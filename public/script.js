@@ -556,7 +556,7 @@ else{
 
 setInterval(() => {
 
-    if (Date.now() - ultimoDato > 3000) {
+    if (Date.now() - ultimoDato > 15000) {
 
         if (conexionState !== "offline") {
             conexionState = "offline";

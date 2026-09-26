@@ -11,8 +11,12 @@
 // WI-FI / SERVIDOR
 // =========================
 
-const char* WIFI_SSID = "Estudiantes";
-const char* WIFI_PASSWORD = "educar_2018";
+const char* redesWiFi[][2] = {
+    {"Estudiantes", "educar_2018"},
+    {"Vicentin", "45414727"}
+};
+
+const int cantidadRedesWiFi = 2;
 const char* SERVER_URL = "https://proyecto-hidroponia.onrender.com/api/mediciones";
 
 // =========================
@@ -83,40 +87,63 @@ const unsigned long intervaloWiFi = 2000;    // 2 segundos
 
 int pantallaActual = 1;
 
-void conectarWiFi()
+bool conectarWiFi()
 {
-    Serial.print("Conectando a Wi-Fi");
-    WiFi.mode(WIFI_STA);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-    unsigned long inicio = millis();
-
-    while (WiFi.status() != WL_CONNECTED && millis() - inicio < 15000)
+    for (int i = 0; i < cantidadRedesWiFi; i++)
     {
-        delay(500);
-        Serial.print(".");
+        Serial.print("Intentando Wi-Fi: ");
+        Serial.println(redesWiFi[i][0]);
+
+        WiFi.mode(WIFI_STA);
+        WiFi.disconnect(true);
+        WiFi.begin(redesWiFi[i][0], redesWiFi[i][1]);
+
+        unsigned long inicio = millis();
+
+        while (WiFi.status() != WL_CONNECTED && millis() - inicio < 15000)
+        {
+            delay(500);
+            Serial.print(".");
+        }
+
+        Serial.println();
+
+        if (WiFi.status() == WL_CONNECTED)
+        {
+            Serial.print("Wi-Fi conectado a: ");
+            Serial.println(WiFi.SSID());
+            Serial.print("IP: ");
+            Serial.println(WiFi.localIP());
+            return true;
+        }
+
+        Serial.print("No se pudo conectar a: ");
+        Serial.println(redesWiFi[i][0]);
     }
 
-    Serial.println();
-
-    if (WiFi.status() == WL_CONNECTED)
-    {
-        Serial.print("Wi-Fi conectado. IP: ");
-        Serial.println(WiFi.localIP());
-    }
-    else
-    {
-        Serial.println("No se pudo conectar a Wi-Fi.");
-    }
+    Serial.println("No se pudo conectar a ninguna red Wi-Fi.");
+    return false;
 }
 
 void enviarMedicionWiFi()
 {
+    Serial.println("--- INTENTANDO ENVIAR MEDICION ---");
+    Serial.print("Estado WiFi: ");
+    Serial.println(WiFi.status());
+
     if (WiFi.status() != WL_CONNECTED || isnan(temperaturaAgua) ||
         isnan(temperaturaAmbiente) || isnan(humedad) || isnan(ph))
     {
+        Serial.println("No se envía porque WiFi no está conectado o hay valores NaN.");
         return;
     }
+
+    Serial.print("SSID actual: ");
+    Serial.println(WiFi.SSID());
+    Serial.print("IP: ");
+    Serial.println(WiFi.localIP());
+    Serial.print("URL: ");
+    Serial.println(SERVER_URL);
 
     HTTPClient http;
     WiFiClient cliente;
@@ -126,18 +153,19 @@ void enviarMedicionWiFi()
 
     if (esHTTPS)
     {
+        Serial.println("Usando HTTPS");
         clienteSeguro.setInsecure();
         clienteSeguro.setTimeout(5000);
         http.begin(clienteSeguro, SERVER_URL);
     }
     else
     {
+        Serial.println("Usando HTTP");
         cliente.setTimeout(5000);
         http.begin(cliente, SERVER_URL);
     }
 
     http.setTimeout(5000);
-
     http.addHeader("Content-Type", "application/json");
 
     String payload = "{";
@@ -150,22 +178,27 @@ void enviarMedicionWiFi()
     payload += ",\"ec\":" + String(ecEstimada, 1);
     payload += "}";
 
+    Serial.print("Payload: ");
+    Serial.println(payload);
+
     int codigoHTTP = http.POST(payload);
 
     if (codigoHTTP > 0)
     {
         Serial.print("Servidor HTTP: ");
         Serial.println(codigoHTTP);
+        Serial.print("Respuesta: ");
+        Serial.println(http.getString());
     }
     else
     {
         Serial.print("Error enviando medicion: ");
         Serial.println(http.errorToString(codigoHTTP));
-
         WiFi.disconnect();
     }
 
     http.end();
+    Serial.println("--- FIN ENVIO ---");
 }
 
 // =========================
