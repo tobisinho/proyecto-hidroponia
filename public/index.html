@@ -36,6 +36,17 @@
 
 </header>
 
+    <section id="estadoCultivo" class="estado-cultivo estado-cultivo--waiting" aria-live="polite">
+        <span class="estado-cultivo-indicador" aria-hidden="true"></span>
+        <div class="estado-cultivo-contenido">
+            <p class="estado-cultivo-etiqueta">Estado del cultivo</p>
+            <h2 id="estadoCultivoTitulo">Esperando conexión</h2>
+            <p id="estadoCultivoDetalle">Esperando la primera lectura del sistema.</p>
+        </div>
+        <span id="estadoCultivoActualizacion" class="estado-cultivo-actualizacion">Sin lecturas</span>
+        <button id="btnResumenAlertas" class="estado-cultivo-accion" type="button">Ver alertas</button>
+    </section>
+
     <section class="cards">
 
     <div class="card principal">
@@ -57,15 +68,15 @@
 
     <div class="card">
         <h2>🚰 Nivel del Agua</h2>
-
-        <div class="barraNivel">
-
-            <div id="nivelBarra" class="nivel"></div>
-
+        <div class="nivel-display">
+            <div id="nivelTanque" class="nivel-tanque nivel-tanque--sin-dato" role="img" aria-label="Sin lectura">
+                <div class="nivel-agua"></div>
+            </div>
+            <div class="nivel-informacion">
+                <span id="nivelTexto" class="nivel-estado nivel-estado--sin-dato">--</span>
+                <span id="nivelDescripcion" class="nivel-descripcion">Esperando lectura</span>
+            </div>
         </div>
-
-        <span id="nivelTexto">0%</span>
-
     </div>
 
     <div class="card">
@@ -100,8 +111,8 @@
                 <span id="chartName">pH</span>
             </div>
             <div class="chart-navigation">
-                <button id="chartPrev" class="chart-nav">◀</button>
-                <button id="chartNext" class="chart-nav">▶</button>
+                <button id="chartPrev" class="chart-nav" type="button" aria-label="Mostrar sensor anterior del gráfico">◀</button>
+                <button id="chartNext" class="chart-nav" type="button" aria-label="Mostrar sensor siguiente del gráfico">▶</button>
             </div>
         </div>
 
@@ -113,11 +124,11 @@
 
 <div id="modalAlertas" class="modal alert-modal">
 
-    <div class="modal-content alert-modal-content">
+    <div class="modal-content alert-modal-content" role="dialog" aria-modal="true" aria-labelledby="tituloModalAlertas">
 
-        <span id="cerrarAlertas" class="close">&times;</span>
+        <button id="cerrarAlertas" class="close" type="button" aria-label="Cerrar alertas">&times;</button>
 
-        <h2>🔔 Alertas del sistema</h2>
+        <h2 id="tituloModalAlertas">🔔 Alertas del sistema</h2>
 
         <div class="filtro-alertas">
             <button class="filtro-btn filtro-activo" data-filtro="todos">Todas</button>
@@ -155,7 +166,7 @@
                     <th>EC (mS/cm)</th>
                     <th>Temp. Agua (°C)</th>
                     <th>Temp. Ambiente (°C)</th>
-                    <th>Nivel (%)</th>
+                    <th>Nivel de Agua</th>
 
                 </tr>
 
@@ -173,11 +184,11 @@
 
 <div id="modalRegistros" class="modal">
 
-    <div class="modal-content">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="tituloModalRegistros">
 
-        <span id="cerrarModal" class="close">&times;</span>
+        <button id="cerrarModal" class="close" type="button" aria-label="Cerrar registros">&times;</button>
 
-        <h2>📋 Registros</h2>
+        <h2 id="tituloModalRegistros">📋 Registros</h2>
 
         <div class="tabs">
 
@@ -191,6 +202,17 @@
             <button class="tab" data-tab="eventos">📅 Eventos</button>       
 
         </div>
+
+        <select id="selectorPestana" class="tabs-select" aria-label="Tipo de registro">
+            <option value="ph">🧪 pH</option>
+            <option value="voltaje">💡 Voltaje</option>
+            <option value="ec">⚡ EC</option>
+            <option value="tempagua">🌡 Temp. Agua</option>
+            <option value="tempamb">🌡 Temp. Ambiente</option>
+            <option value="humedad">💦 Humedad</option>
+            <option value="nivelagua">🚰 Nivel del agua</option>
+            <option value="eventos">📅 Eventos</option>
+        </select>
 
         <div class="filtros">
 

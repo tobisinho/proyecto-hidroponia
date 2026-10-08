@@ -251,6 +251,9 @@ function generarDatosSimulados() {
 function procesarDatos(datos) {
 
     // Mandar datos a la página
+    const ahora = new Date();
+    datos.fecha = ahora.toLocaleDateString();
+    datos.hora = ahora.toLocaleTimeString();
 
     evaluarAlertasPush(datos);
 
@@ -769,7 +772,7 @@ server.listen(
     () => {
 
         guardarEvento(
-            "Sistema iniciado"
+            "⚡ Sistema iniciado"
         );
 
         console.log("");

@@ -3,6 +3,7 @@ const btnRegistros = document.getElementById("btnRegistros");
 const cerrarModal = document.getElementById("cerrarModal");
 const tablaModal = document.getElementById("tablaModal");
 const tablaEncabezado = document.getElementById("tablaEncabezado");
+const selectorPestana = document.getElementById("selectorPestana");
 const ec = document.getElementById("ec");
 const estadoEC = document.getElementById("estadoEC");
 
@@ -15,8 +16,9 @@ const ph = document.getElementById("ph");
 const tempAgua = document.getElementById("tempAgua");
 const tempAmbiente = document.getElementById("tempAmbiente");
 const humedad = document.getElementById("humedad");
-const nivelBarra = document.getElementById("nivelBarra");
+const nivelTanque = document.getElementById("nivelTanque");
 const nivelTexto = document.getElementById("nivelTexto");
+const nivelDescripcion = document.getElementById("nivelDescripcion");
 const voltaje = document.getElementById("voltaje");
 const estado = document.getElementById("estado");
 const hora = document.getElementById("hora");
@@ -35,12 +37,24 @@ function determinarEstadoPH(phValue) {
     return "🔴 Peligro";
 }
 
+function obtenerEstadoNivelAgua(valor) {
+    if (valor === null || valor === undefined || valor === "") {
+        return "--";
+    }
+
+    const nivel = Number(valor);
+    if (!Number.isFinite(nivel)) {
+        return "--";
+    }
+
+    return nivel > 60 ? "Alto" : "Bajo";
+}
+
 let ultimoDato = Date.now();
 let conexionState = "offline";
 const tablaLogs = document.querySelector("#tablaLogs tbody");
 const socket = io();
 let ultimoRegistro = null;
-let horaInterval = null;
 
 const btnAlertas = document.getElementById("btnAlertas");
 const modalAlertas = document.getElementById("modalAlertas");
@@ -48,6 +62,56 @@ const cerrarAlertas = document.getElementById("cerrarAlertas");
 const alertasModalLista = document.getElementById("alertasModalLista");
 const alertasModalHistorial = document.getElementById("alertasModalHistorial");
 const alertasMini = document.getElementById("alertasMini");
+const estadoCultivo = document.getElementById("estadoCultivo");
+const estadoCultivoTitulo = document.getElementById("estadoCultivoTitulo");
+const estadoCultivoDetalle = document.getElementById("estadoCultivoDetalle");
+const estadoCultivoActualizacion = document.getElementById("estadoCultivoActualizacion");
+const btnResumenAlertas = document.getElementById("btnResumenAlertas");
+const activadoresModal = new WeakMap();
+
+function abrirModalAccesible(modalElemento, activador) {
+    activadoresModal.set(modalElemento, activador);
+    modalElemento.style.display = "flex";
+    modalElemento.querySelector(".close")?.focus();
+}
+
+function cerrarModalAccesible(modalElemento) {
+    modalElemento.style.display = "none";
+    activadoresModal.get(modalElemento)?.focus();
+    activadoresModal.delete(modalElemento);
+}
+
+document.addEventListener("keydown", (event) => {
+    const modalAbierto = [modalAlertas, modal].find((elemento) =>
+        elemento && elemento.style.display === "flex"
+    );
+    if (!modalAbierto) return;
+
+    if (event.key === "Escape") {
+        cerrarModalAccesible(modalAbierto);
+        return;
+    }
+
+    if (event.key !== "Tab") return;
+
+    const elementosEnfocables = Array.from(modalAbierto.querySelectorAll(
+        "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])"
+    )).filter((elemento) => elemento.getClientRects().length > 0);
+    if (elementosEnfocables.length === 0) {
+        event.preventDefault();
+        return;
+    }
+
+    const primero = elementosEnfocables[0];
+    const ultimo = elementosEnfocables[elementosEnfocables.length - 1];
+    if (event.shiftKey && (document.activeElement === primero || !modalAbierto.contains(document.activeElement))) {
+        event.preventDefault();
+        ultimo.focus();
+    } else if (!event.shiftKey && (document.activeElement === ultimo || !modalAbierto.contains(document.activeElement))) {
+        event.preventDefault();
+        primero.focus();
+    }
+});
 
 const alertasActivas = new Map();
 const historialAlertas = [];
@@ -134,6 +198,56 @@ function renderizarAlertas() {
                 .join("");
         }
     }
+
+    actualizarResumenCultivo();
+}
+
+function actualizarResumenCultivo() {
+    if (!estadoCultivo) return;
+
+    let clase = "waiting";
+    let titulo = "Esperando conexión";
+    let detalle = "Esperando la primera lectura del sistema.";
+    let actualizacion = "Sin lecturas";
+
+    if (conexionState === "offline") {
+        if (ultimoRegistro) {
+            clase = "offline";
+            titulo = "Sin conexión";
+            detalle = "No llegan lecturas nuevas desde hace más de 15 segundos.";
+            actualizacion = ultimoRegistro.hora ? `Última lectura: ${ultimoRegistro.hora}` : "Conexión interrumpida";
+        }
+    } else if (ultimoRegistro) {
+        const sensores = ["ph", "ec", "tempAgua", "tempAmbiente", "humedad", "nivel"];
+        const lecturaCompleta = sensores.every((sensor) => {
+            const valor = ultimoRegistro[sensor];
+            return valor !== null && valor !== undefined && valor !== "" && Number.isFinite(Number(valor));
+        });
+        const alertas = Array.from(alertasActivas.values()).sort((a, b) =>
+            (a.nivel === "danger" ? 0 : 1) - (b.nivel === "danger" ? 0 : 1)
+        );
+
+        actualizacion = ultimoRegistro.hora ? `Última lectura: ${ultimoRegistro.hora}` : "Lectura recibida";
+
+        if (alertas.length > 0) {
+            const principal = alertas[0];
+            clase = principal.nivel === "danger" ? "danger" : "warning";
+            titulo = principal.nivel === "danger" ? "Atención necesaria" : "Revisar el cultivo";
+            detalle = principal.mensaje;
+            if (alertas.length > 1) detalle += ` · ${alertas.length - 1} alerta(s) más`;
+        } else if (lecturaCompleta) {
+            clase = "stable";
+            titulo = "Cultivo estable";
+            detalle = "Sensores dentro de los rangos configurados.";
+        } else {
+            detalle = "Faltan datos de uno o más sensores para confirmar el estado.";
+        }
+    }
+
+    estadoCultivo.className = `estado-cultivo estado-cultivo--${clase}`;
+    estadoCultivoTitulo.textContent = titulo;
+    estadoCultivoDetalle.textContent = detalle;
+    estadoCultivoActualizacion.textContent = actualizacion;
 }
 
 function evaluarAlertaSensor(clave, valor, config) {
@@ -226,8 +340,8 @@ function actualizarAlertas(datos) {
             config: {
                 rangoNormal: (v) => v > 60,
                 rangoAdvertencia: (v) => v >= 30 && v <= 60,
-                alertaAdvertencia: (v) => `Nivel de agua bajo — ${formatearValor(v, " %", 0)}`,
-                alertaPeligro: (v) => `Nivel de agua crítico — ${formatearValor(v, " %", 0)}`
+                alertaAdvertencia: () => "Nivel de agua bajo",
+                alertaPeligro: () => "Nivel de agua bajo — crítico"
             }
         }
     ];
@@ -292,34 +406,21 @@ function actualizarAlertas(datos) {
     renderizarAlertas();
 }
 
-function startHoraInterval() {
-    if (horaInterval) return;
-    try {
-        hora.innerHTML = new Date().toLocaleTimeString();
-    } catch (e) {}
-    horaInterval = setInterval(() => {
-        try {
-            hora.innerHTML = new Date().toLocaleTimeString();
-        } catch (e) {}
-    }, 1000);
-}
-
-function stopHoraInterval() {
-    if (horaInterval) {
-        clearInterval(horaInterval);
-        horaInterval = null;
-    }
-}
-
 if (btnAlertas && modalAlertas) {
-    btnAlertas.addEventListener("click", () => {
-        modalAlertas.style.display = "flex";
+    btnAlertas.addEventListener("click", (event) => {
+        abrirModalAccesible(modalAlertas, event.currentTarget);
+    });
+}
+
+if (btnResumenAlertas && modalAlertas) {
+    btnResumenAlertas.addEventListener("click", (event) => {
+        abrirModalAccesible(modalAlertas, event.currentTarget);
     });
 }
 
 if (cerrarAlertas && modalAlertas) {
     cerrarAlertas.addEventListener("click", () => {
-        modalAlertas.style.display = "none";
+        cerrarModalAccesible(modalAlertas);
     });
 }
 
@@ -427,11 +528,11 @@ if (btnMuteNotificaciones) {
 
 window.addEventListener("click", (e) => {
     if (e.target === modalAlertas) {
-        modalAlertas.style.display = "none";
+        cerrarModalAccesible(modalAlertas);
     }
 
     if (e.target === modal) {
-        modal.style.display = "none";
+        cerrarModalAccesible(modal);
     }
 });
 
@@ -445,7 +546,6 @@ socket.on("phData", (data) => {
         conexion.innerHTML = "🟢 Arduino conectado";
         conexion.className = "conexion online";
         socket.emit("guardarEvento", "🟢 Arduino conectado");
-        startHoraInterval();
     }
 
     const phValor = Number(data.ph);
@@ -454,6 +554,7 @@ socket.on("phData", (data) => {
     const tempAmbienteValor = Number(data.tempAmbiente);
     const humedadValor = Number(data.humedad);
     const nivelValor = Number(data.nivel);
+    const nivelTextoRegistro = obtenerEstadoNivelAgua(data.nivel);
     const voltajeValor = Number(data.voltaje);
     const estadoPH = determinarEstadoPH(phValor);
 
@@ -506,42 +607,38 @@ humedad.innerHTML = isNaN(humedadValor) ? "--" : humedadValor.toFixed(1) + " %";
 // NIVEL DEL AGUA
 // ======================
 
-nivelTexto.innerHTML = isNaN(nivelValor) ? "0%" : nivelValor + "%";
-
-nivelBarra.style.width = isNaN(nivelValor) ? "0%" : nivelValor + "%";
-
-if(nivelValor > 60){
-
-    nivelBarra.style.background = "#00ff99";
-
-}
-else if(nivelValor > 30){
-
-    nivelBarra.style.background = "#ffd54f";
-
-}
-else{
-
-    nivelBarra.style.background = "#ff3b3b";
-
+if (Number.isFinite(nivelValor)) {
+    const nivelAlto = nivelValor > 60;
+    const estadoNivel = nivelAlto ? "alto" : "bajo";
+    nivelTexto.textContent = nivelAlto ? "Alto" : "Bajo";
+    nivelTexto.className = `nivel-estado nivel-estado--${estadoNivel}`;
+    nivelTanque.className = `nivel-tanque nivel-tanque--${estadoNivel}`;
+    nivelTanque.setAttribute("aria-label", `Depósito con nivel ${estadoNivel}`);
+    nivelDescripcion.textContent = nivelAlto ? "Nivel suficiente" : "Revisar depósito";
+} else {
+    nivelTexto.textContent = "--";
+    nivelTexto.className = "nivel-estado nivel-estado--sin-dato";
+    nivelTanque.className = "nivel-tanque nivel-tanque--sin-dato";
+    nivelTanque.setAttribute("aria-label", "Sin lectura del nivel de agua");
+    nivelDescripcion.textContent = "Esperando lectura";
 }
 
     if (voltaje) {
         voltaje.innerHTML = isNaN(voltajeValor) ? "--" : voltajeValor.toFixed(2) + " V";
     }
 
-    hora.innerHTML = new Date().toLocaleTimeString();
+    hora.innerHTML = data.hora || "--:--:--";
 
     const fila = document.createElement("tr");
 
     fila.innerHTML = `
-        <td>${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}</td>
+        <td>${data.fecha || "--/--/----"} ${data.hora || "--:--:--"}</td>
         <td>${isNaN(phValor) ? "--" : phValor.toFixed(2)}</td>
         <td>${isNaN(voltajeValor) ? "--" : voltajeValor.toFixed(2) + " V"}</td>
         <td>${isNaN(ecValor) ? "--" : ecValor.toFixed(2) + " mS/cm"}</td>
         <td>${isNaN(tempAguaValor) ? "--" : tempAguaValor.toFixed(1) + " °C"}</td>
         <td>${isNaN(tempAmbienteValor) ? "--" : tempAmbienteValor.toFixed(1) + " °C"}</td>
-        <td>${isNaN(nivelValor) ? "--" : nivelValor + "%"}</td>
+        <td>${nivelTextoRegistro}</td>
     `;
 
     tablaLogs.prepend(fila);
@@ -563,16 +660,16 @@ setInterval(() => {
             conexion.innerHTML = "🔴 Arduino desconectado";
             conexion.className = "conexion offline";
             socket.emit("guardarEvento", "🔴 Arduino desconectado");
-            stopHoraInterval();
+            actualizarResumenCultivo();
         }
 
     }
 
 }, 1000);
 
-btnRegistros.onclick = () => {
+btnRegistros.onclick = (event) => {
 
-    modal.style.display = "flex";
+    abrirModalAccesible(modal, event.currentTarget);
 
     actualizarTabla();
 
@@ -580,44 +677,42 @@ btnRegistros.onclick = () => {
 
 cerrarModal.onclick = () => {
 
-    modal.style.display = "none";
+    cerrarModalAccesible(modal);
 
 }
 
-window.onclick = (e)=>{
-
-    if(e.target===modal){
-
-        modal.style.display="none";
-
+function cambiarPestanaRegistros(nombrePestana) {
+    const activeTab = document.querySelector(".tabs .active");
+    if (activeTab) {
+        activeTab.classList.remove("active");
     }
 
+    document.querySelector(`.tabs .tab[data-tab="${nombrePestana}"]`)?.classList.add("active");
+    pestañaActual = nombrePestana;
+    if (selectorPestana) {
+        selectorPestana.value = nombrePestana;
+    }
+    actualizarTabla();
 }
 
-document.querySelectorAll(".tab").forEach(tab=>{
-
-    tab.onclick=()=>{
-
-        const activeTab = document.querySelector(".tabs .active");
-        if (activeTab) {
-            activeTab.classList.remove("active");
-        }
-
-        tab.classList.add("active");
-
-        pestañaActual=tab.dataset.tab;
-
-        actualizarTabla();
-
-    }
-
+document.querySelectorAll(".tab").forEach((tab) => {
+    tab.addEventListener("click", () => cambiarPestanaRegistros(tab.dataset.tab));
 });
+
+if (selectorPestana) {
+    selectorPestana.addEventListener("change", () => {
+        cambiarPestanaRegistros(selectorPestana.value);
+    });
+}
 
 async function actualizarTabla() {
 
     tablaModal.innerHTML = "";
 
     let url = "";
+    const claveCache = pestañaActual === "eventos"
+        ? "registros-eventos"
+        : "registros-mediciones";
 
     if (pestañaActual === "eventos") {
 
@@ -629,10 +724,42 @@ async function actualizarTabla() {
 
     }
 
+    let datos;
+
     try {
 
         const respuesta = await fetch(url);
-        const datos = await respuesta.json();
+        if (!respuesta.ok) {
+            throw new Error(`La API respondió con estado ${respuesta.status}`);
+        }
+
+        datos = await respuesta.json();
+        if (!Array.isArray(datos)) {
+            throw new Error("La API no devolvió una lista de registros");
+        }
+
+        localStorage.setItem(claveCache, JSON.stringify(datos));
+
+    } catch (error) {
+
+        console.error("Error cargando registros desde la API:", error);
+
+        try {
+            datos = JSON.parse(localStorage.getItem(claveCache) || "[]");
+        } catch (errorCache) {
+            console.error("Error leyendo registros guardados localmente:", errorCache);
+            datos = [];
+        }
+
+        if (!Array.isArray(datos) || datos.length === 0) {
+            tablaModal.innerHTML = `
+                <tr>
+                    <td colspan="3">No hay registros disponibles en este momento.</td>
+                </tr>
+            `;
+            return;
+        }
+    }
 
 let datosFiltrados = datos;
 
@@ -898,12 +1025,6 @@ if (registro.estado === "OPTIMO") {
             `;
         }
 
-    } catch (error) {
-
-        console.error("Error cargando registros:", error);
-
-    }
-
 }
 
 document.querySelectorAll(".filtro").forEach(btn=>{
@@ -938,6 +1059,7 @@ socket.on('medicionGuardada', (data) => {
             const tAguaVal = Number(data.tempAgua);
             const tAmbVal = Number(data.tempAmbiente);
             const nivelVal = Number(data.nivel);
+            const nivelTextoRegistro = obtenerEstadoNivelAgua(data.nivel);
 
             filaPrincipal.innerHTML = `
                 <td>${data.fecha} ${data.hora}</td>
@@ -946,7 +1068,7 @@ socket.on('medicionGuardada', (data) => {
                 <td>${isNaN(ecVal) ? '--' : ecVal.toFixed(2) + ' mS/cm'}</td>
                 <td>${isNaN(tAguaVal) ? '--' : tAguaVal.toFixed(1) + ' °C'}</td>
                 <td>${isNaN(tAmbVal) ? '--' : tAmbVal.toFixed(1) + ' °C'}</td>
-                <td>${isNaN(nivelVal) ? '--' : nivelVal + '%'}</td>
+                <td>${nivelTextoRegistro}</td>
             `;
 
             if (tablaLogs) {
