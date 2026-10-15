@@ -570,13 +570,13 @@ socket.on("phData", (data) => {
 
     ec.innerHTML = isNaN(ecValor) ? "--" : ecValor.toFixed(2) + " mS/cm";
 
-if(ecValor >= 1.5 && ecValor <= 2.2){
+if(ecValor >= 1.0 && ecValor <= 2.0){
 
     estadoEC.innerHTML = "🟢 Óptima";
     estadoEC.style.color = "#00ff99";
 
 }
-else if(ecValor >= 1.2 && ecValor < 1.5){
+else if(ecValor >= 1.0 && ecValor < 1.2){
 
     estadoEC.innerHTML = "🟡 Baja";
     estadoEC.style.color = "#ffd54f";

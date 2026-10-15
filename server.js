@@ -39,7 +39,7 @@ const archivoEventos = path.join(
 
 // SIMULACION o ESP32
 
-let modo = "SIMULACION";
+let modo = "ESP32";
 
 const intervaloSimulacion = 1000;
 
