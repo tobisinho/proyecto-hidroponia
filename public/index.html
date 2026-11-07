@@ -47,6 +47,31 @@
         <button id="btnResumenAlertas" class="estado-cultivo-accion" type="button">Ver alertas</button>
     </section>
 
+    <section class="device-panel" aria-labelledby="tituloControles">
+        <div class="device-panel-header">
+            <div>
+                <h2 id="tituloControles">🎛️ Control de dispositivos</h2>
+                <p class="control-notice" id="controlNotice" aria-live="polite">Consultando el estado de control...</p>
+            </div>
+        </div>
+        <div class="device-controls-grid">
+            <div class="device-control">
+                <div>
+                    <h3>💧 Bomba de agua</h3>
+                    <p id="estadoBomba" class="device-state" aria-live="polite">Orden: apagada</p>
+                </div>
+                <button class="device-toggle" type="button" data-dispositivo="bomba" aria-pressed="false" disabled>Encender</button>
+            </div>
+            <div class="device-control">
+                <div>
+                    <h3>💡 Luz</h3>
+                    <p id="estadoLuz" class="device-state" aria-live="polite">Orden: apagada</p>
+                </div>
+                <button class="device-toggle" type="button" data-dispositivo="luz" aria-pressed="false" disabled>Encender</button>
+            </div>
+        </div>
+    </section>
+
     <section class="cards">
 
     <div class="card principal">
@@ -110,12 +135,37 @@
                 <span id="chartBadge" class="chart-badge"></span>
                 <span id="chartName">pH</span>
             </div>
-            <div class="chart-navigation">
-                <button id="chartPrev" class="chart-nav" type="button" aria-label="Mostrar sensor anterior del gráfico">◀</button>
-                <button id="chartNext" class="chart-nav" type="button" aria-label="Mostrar sensor siguiente del gráfico">▶</button>
+            <div class="chart-controls">
+                <label class="chart-control">
+                    <span>Sensor</span>
+                    <select id="chartMetric" aria-label="Sensor del gráfico">
+                        <option value="ph">pH</option>
+                        <option value="ec">EC</option>
+                        <option value="tempAgua">Temp. Agua</option>
+                        <option value="tempAmbiente">Temp. Ambiente</option>
+                        <option value="nivel">Nivel Agua</option>
+                    </select>
+                </label>
+                <label class="chart-control">
+                    <span>Período</span>
+                    <select id="chartPeriod" aria-label="Período mostrado en el gráfico">
+                        <option value="3600000">Última hora</option>
+                        <option value="21600000">Últimas 6 horas</option>
+                        <option value="86400000">Últimas 24 horas</option>
+                    </select>
+                </label>
             </div>
         </div>
 
+        <div class="chart-summary" aria-live="polite">
+            <div class="chart-stat"><span>Último</span><strong id="chartLatest">--</strong></div>
+            <div class="chart-stat"><span>Mínimo</span><strong id="chartMinimum">--</strong></div>
+            <div class="chart-stat"><span>Máximo</span><strong id="chartMaximum">--</strong></div>
+            <div class="chart-stat"><span>Promedio</span><strong id="chartAverage">--</strong></div>
+        </div>
+
+        <p id="chartReference" class="chart-reference"></p>
+        <p class="chart-note">Períodos calculados con las lecturas recibidas desde que se abrió esta página (máximo 24 horas).</p>
         <canvas id="grafico"></canvas>
 
     </section>
@@ -257,5 +307,6 @@
 <script src="js/notificaciones.js"></script>
 <script src="js/grafico.js"></script>
 <script src="script.js"></script>
+<script src="js/controles.js"></script>
 </body>
 </html>

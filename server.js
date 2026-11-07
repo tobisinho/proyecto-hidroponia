@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { timingSafeEqual } = require("crypto");
 
 require("dotenv").config();
 
@@ -40,6 +41,10 @@ const archivoEventos = path.join(
 // SIMULACION o ESP32
 
 let modo = "ESP32";
+let controlesDispositivos = {
+    bomba: false,
+    luz: false
+};
 
 const intervaloSimulacion = 1000;
 
@@ -441,6 +446,60 @@ app.use(
     "/api",
     apiRoutes
 );
+
+// ==========================================
+// CONTROL DE DISPOSITIVOS
+// ==========================================
+
+app.get("/api/controles", (req, res) => {
+    res.json({
+        ...controlesDispositivos,
+        controlDisponible: Boolean(process.env.CONTROL_TOKEN?.trim())
+    });
+});
+
+app.post("/api/controles", (req, res) => {
+    const tokenConfigurado = process.env.CONTROL_TOKEN;
+    if (!tokenConfigurado?.trim()) {
+        return res.status(503).json({
+            error: "El control remoto no está configurado. Definí CONTROL_TOKEN en el servidor."
+        });
+    }
+
+    const tokenRecibido = req.get("x-control-token");
+    const tokenEsperadoBuffer = Buffer.from(tokenConfigurado);
+    const tokenRecibidoBuffer = Buffer.from(tokenRecibido || "");
+    if (
+        tokenRecibidoBuffer.length !== tokenEsperadoBuffer.length ||
+        !timingSafeEqual(tokenRecibidoBuffer, tokenEsperadoBuffer)
+    ) {
+        return res.status(401).json({
+            error: "Clave de control incorrecta."
+        });
+    }
+
+    const { dispositivo, encendido } = req.body || {};
+    if (
+        (dispositivo !== "bomba" && dispositivo !== "luz") ||
+        typeof encendido !== "boolean"
+    ) {
+        return res.status(400).json({
+            error: "Indicá un dispositivo válido y un estado booleano."
+        });
+    }
+
+    if (controlesDispositivos[dispositivo] !== encendido) {
+        controlesDispositivos[dispositivo] = encendido;
+        const nombre = dispositivo === "bomba" ? "Bomba" : "Luz";
+        guardarEvento(`${nombre}: ${encendido ? "encendido" : "apagado"} solicitado desde la página`);
+        io.emit("controles", controlesDispositivos);
+    }
+
+    res.json({
+        ok: true,
+        ...controlesDispositivos
+    });
+});
 
 // ==========================================
 // ESP32 - WI-FI / HTTP

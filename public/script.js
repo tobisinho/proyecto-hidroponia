@@ -54,6 +54,7 @@ let ultimoDato = Date.now();
 let conexionState = "offline";
 const tablaLogs = document.querySelector("#tablaLogs tbody");
 const socket = io();
+window.hidroponiaSocket = socket;
 let ultimoRegistro = null;
 
 const btnAlertas = document.getElementById("btnAlertas");

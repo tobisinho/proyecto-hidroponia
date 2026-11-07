@@ -53,7 +53,8 @@ DallasTemperature waterSensor(&oneWire);
 // CALIBRACIÓN pH
 // =========================
 
-float calibration = 19.08;
+float m = 2.2831050228;  // Cambiá este valor por el resultado de tu fórmula de m
+float b = 3.3698630137;  // Cambiá este valor por el resultado de tu fórmula de b
 
 // =========================
 // VARIABLES
@@ -294,7 +295,7 @@ void loop()
     voltajePH = lecturaPH * 3.3 / 4095.0;
 
     // Fórmula original
-    ph = -5.70 * voltajePH + calibration;
+    ph = m * voltajePH + b;
 
 
     // =================================
