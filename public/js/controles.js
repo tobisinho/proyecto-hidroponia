@@ -5,7 +5,8 @@ const estadosDispositivos = {
     luz: false
 };
 
-let claveControl = null;
+const claveControlAlmacenada = "hidroponiaControlToken";
+let claveControl = localStorage.getItem(claveControlAlmacenada);
 let controlDisponible = false;
 let solicitudPendiente = false;
 
@@ -58,6 +59,7 @@ async function cambiarEstado(boton) {
         const claveIngresada = window.prompt("Ingresá la clave de control configurada en el servidor.");
         if (!claveIngresada || !claveIngresada.trim()) return;
         claveControl = claveIngresada.trim();
+        localStorage.setItem(claveControlAlmacenada, claveControl);
     }
 
     const dispositivo = boton.dataset.dispositivo;
@@ -77,7 +79,10 @@ async function cambiarEstado(boton) {
         });
         const resultado = await respuesta.json();
         if (!respuesta.ok) {
-            if (respuesta.status === 401) claveControl = null;
+            if (respuesta.status === 401) {
+                claveControl = null;
+                localStorage.removeItem(claveControlAlmacenada);
+            }
             throw new Error(resultado.error || `Error del servidor (${respuesta.status}).`);
         }
 
