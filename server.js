@@ -41,6 +41,7 @@ const archivoEventos = path.join(
 // SIMULACION o ESP32
 
 let modo = "ESP32";
+let ultimaMedicionESP32 = {};
 let controlesDispositivos = {
     bomba: false,
     luz: false
@@ -505,43 +506,81 @@ app.post("/api/controles", (req, res) => {
 // ESP32 - WI-FI / HTTP
 // ==========================================
 
+
 app.post("/api/mediciones", (req, res) => {
 
     const datos = req.body || {};
-    const valores = [
-        datos.ph,
-        datos.voltaje,
-        datos.tempAmbiente,
-        datos.humedad,
-        datos.tempAgua,
-        datos.nivel,
-        datos.ec
+
+    const campos = [
+        "ph",
+        "voltaje",
+        "tempAmbiente",
+        "humedad",
+        "tempAgua",
+        "nivel",
+        "ec"
     ];
 
-    if (valores.some((valor) => typeof valor !== "number" || Number.isNaN(valor))) {
+    const recibidos = {};
+
+    // Validar solamente los campos que llegaron
+    for (const campo of campos) {
+
+        if (Object.prototype.hasOwnProperty.call(datos, campo)) {
+
+            if (typeof datos[campo] !== "number" ||
+                !Number.isFinite(datos[campo])) {
+
+                return res.status(400).json({
+                    error: `Valor invalido en ${campo}`
+                });
+            }
+
+            recibidos[campo] = datos[campo];
+        }
+    }
+
+    if (Object.keys(recibidos).length === 0) {
         return res.status(400).json({
-            error: "La medición contiene valores inválidos."
+            error: "No se recibieron mediciones validas."
         });
     }
 
-    const medicion = {
-        ph: datos.ph,
-        voltaje: datos.voltaje,
-        estado: calcularEstadoPH(datos.ph),
-        ec: datos.ec / 1000,
-        tempAgua: datos.tempAgua,
-        tempAmbiente: datos.tempAmbiente,
-        humedad: datos.humedad,
-        nivel: Math.round(Math.max(0, Math.min(100, (datos.nivel / 4095) * 100)))
+    // Actualizar solamente los sensores recibidos
+    if (recibidos.ec !== undefined) {
+        recibidos.ec = recibidos.ec / 1000;
+    }
+
+    if (recibidos.nivel !== undefined) {
+        recibidos.nivel = Math.round(
+            Math.max(0, Math.min(100, (recibidos.nivel / 4095) * 100))
+        );
+    }
+
+    ultimaMedicionESP32 = {
+        ...ultimaMedicionESP32,
+        ...recibidos
     };
+
+    const medicion = {
+        ...ultimaMedicionESP32
+    };
+
+    // Calcular estado solamente si existe una lectura de pH
+    if (Number.isFinite(medicion.ph)) {
+        medicion.estado = calcularEstadoPH(medicion.ph);
+    }
 
     procesarDatos(medicion);
 
     res.status(201).json({
         ok: true,
+        mensaje: "Mediciones recibidas correctamente",
+        camposRecibidos: Object.keys(recibidos),
         modo
     });
 });
+
 
 // ==========================================
 // ESP32 - PUERTO SERIE
