@@ -10,6 +10,10 @@ const estadoEC = document.getElementById("estadoEC");
 let pestañaActual = "ph";
 
 let filtroActual = "TODOS";
+const NIVEL_ADC_UMBRAL = 1500;
+const NIVEL_ADC_MAX = 4095;
+const NIVEL_PORCENTAJE_UMBRAL =
+    (NIVEL_ADC_UMBRAL / NIVEL_ADC_MAX) * 100;
 
 const conexion = document.getElementById("conexion");
 const ph = document.getElementById("ph");
@@ -47,7 +51,7 @@ function obtenerEstadoNivelAgua(valor) {
         return "--";
     }
 
-    return nivel > 60 ? "Alto" : "Bajo";
+    return nivel > NIVEL_PORCENTAJE_UMBRAL ? "Alto" : "Bajo";
 }
 
 let ultimoDato = Date.now();
@@ -339,8 +343,8 @@ function actualizarAlertas(datos) {
             value: Number(datos.nivel),
             label: "Nivel de agua",
             config: {
-                rangoNormal: (v) => v > 60,
-                rangoAdvertencia: (v) => v >= 30 && v <= 60,
+                rangoNormal: (v) => v > NIVEL_PORCENTAJE_UMBRAL,
+                rangoAdvertencia: (v) => v >= 30 && v <= NIVEL_PORCENTAJE_UMBRAL,
                 alertaAdvertencia: () => "Nivel de agua bajo",
                 alertaPeligro: () => "Nivel de agua bajo — crítico"
             }
@@ -609,7 +613,7 @@ humedad.innerHTML = isNaN(humedadValor) ? "--" : humedadValor.toFixed(1) + " %";
 // ======================
 
 if (Number.isFinite(nivelValor)) {
-    const nivelAlto = nivelValor > 60;
+    const nivelAlto = nivelValor > NIVEL_PORCENTAJE_UMBRAL;
     const estadoNivel = nivelAlto ? "alto" : "bajo";
     nivelTexto.textContent = nivelAlto ? "Alto" : "Bajo";
     nivelTexto.className = `nivel-estado nivel-estado--${estadoNivel}`;

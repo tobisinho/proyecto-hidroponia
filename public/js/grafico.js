@@ -62,7 +62,7 @@ const metricConfig = {
         backgroundColor: "rgba(34,197,94,0.15)",
         min: 0,
         max: 100,
-        rango: { min: 60, max: 100 },
+        rango: { min: (1500 / 4095) * 100, max: 100 },
         badge: "#22c55e",
         decimales: 0
     }

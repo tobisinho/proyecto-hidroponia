@@ -48,6 +48,10 @@ let controlesDispositivos = {
 };
 
 const intervaloSimulacion = 1000;
+const NIVEL_ADC_MAX = 4095;
+const NIVEL_ADC_UMBRAL = 1500;
+const NIVEL_PORCENTAJE_UMBRAL =
+    (NIVEL_ADC_UMBRAL / NIVEL_ADC_MAX) * 100;
 
 // Puerto del ESP32
 // CAMBIAR SI TU ESP32 USA OTRO COM
@@ -552,8 +556,9 @@ app.post("/api/mediciones", (req, res) => {
     }
 
     if (recibidos.nivel !== undefined) {
-        recibidos.nivel = Math.round(
-            Math.max(0, Math.min(100, (recibidos.nivel / 4095) * 100))
+        recibidos.nivel = Math.max(
+            0,
+            Math.min(100, (recibidos.nivel / NIVEL_ADC_MAX) * 100)
         );
     }
 
@@ -687,8 +692,9 @@ function procesarDatosESP32(datos) {
         return;
     }
 
-    const nivel = Math.round(
-        Math.max(0, Math.min(100, (datos.nivel / 4095) * 100))
+    const nivel = Math.max(
+        0,
+        Math.min(100, (datos.nivel / NIVEL_ADC_MAX) * 100)
     );
 
     const medicion = {
@@ -1020,7 +1026,7 @@ function evaluarAlertasPush(datos) {
         { key: "tempAgua", value: Number(datos.tempAgua), label: "Temperatura del agua", normal: (v) => v >= 18 && v <= 24, warning: (v) => (v >= 16 && v < 18) || (v > 24 && v <= 26), warningMessage: (v) => `Temperatura del agua elevada — ${formatearAlertaPush(v, " °C", 1)}`, dangerMessage: (v) => `Temperatura del agua crítica — ${formatearAlertaPush(v, " °C", 1)}` },
         { key: "tempAmbiente", value: Number(datos.tempAmbiente), label: "Temperatura ambiente", normal: (v) => v >= 18 && v <= 28, warning: (v) => (v >= 15 && v < 18) || (v > 28 && v <= 32), warningMessage: (v) => `Temperatura ambiente elevada — ${formatearAlertaPush(v, " °C", 1)}`, dangerMessage: (v) => `Temperatura ambiente crítica — ${formatearAlertaPush(v, " °C", 1)}` },
         { key: "humedad", value: Number(datos.humedad), label: "Humedad", normal: (v) => v >= 50 && v <= 80, warning: (v) => (v >= 40 && v < 50) || (v > 80 && v <= 90), warningMessage: (v) => `Humedad fuera de rango — ${formatearAlertaPush(v, " %", 1)}`, dangerMessage: (v) => `Humedad crítica — ${formatearAlertaPush(v, " %", 1)}` },
-        { key: "nivel", value: Number(datos.nivel), label: "Nivel de agua", normal: (v) => v > 60, warning: (v) => v >= 30 && v <= 60, warningMessage: (v) => `Nivel de agua bajo — ${formatearAlertaPush(v, " %", 0)}`, dangerMessage: (v) => `Nivel de agua crítico — ${formatearAlertaPush(v, " %", 0)}` }
+        { key: "nivel", value: Number(datos.nivel), label: "Nivel de agua", normal: (v) => v > NIVEL_PORCENTAJE_UMBRAL, warning: (v) => v >= 30 && v <= NIVEL_PORCENTAJE_UMBRAL, warningMessage: (v) => `Nivel de agua bajo — ${formatearAlertaPush(v, " %", 0)}`, dangerMessage: (v) => `Nivel de agua crítico — ${formatearAlertaPush(v, " %", 0)}` }
     ];
 
     sensores.forEach((sensor) => {
