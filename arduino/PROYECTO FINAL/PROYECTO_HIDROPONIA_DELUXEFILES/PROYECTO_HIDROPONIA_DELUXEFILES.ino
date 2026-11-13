@@ -27,9 +27,10 @@
 // =====================================================
 
 // Reemplaza estos datos por los de tus redes Wi-Fi.
-const char* redes[][2] = {
+const char* redes[][3] = {
   {"IPhone Ger", "gerrr123"},
-  {"Estudiantes", "educar_2018"}
+  {"Estudiantes", "educar_2018"},
+  {"Vicentin", "45414727"}
 };
 
 const char* URL_MEDICIONES =
@@ -65,8 +66,8 @@ const uint8_t R_PH_UP = 16;
 const uint8_t R_PH_DOWN = 17;
 const uint8_t R_EC_A = 19;
 const uint8_t R_EC_B = 21;
-const uint8_t R_BOMBA = 22;
-const uint8_t R_LUZ = 23;
+const uint8_t R_BOMBA = 23;
+const uint8_t R_LUZ = 22;
 const uint8_t R_COOLER = 25;
 
 // Reles generales activos en LOW
@@ -77,8 +78,8 @@ const uint8_t RELE_OFF = HIGH;
 // CALIBRACIONES DE SENSORES
 // =====================================================
 
-const float PH_M = 2.283;
-const float PH_B = 3.369;
+const float PH_M = 2.36593;
+const float PH_B = 3.65221;
 
 const float OFFSET_TEMP_AMBIENTE = -7.0;
 const int NIVEL_ADC_UMBRAL = 1500;
@@ -578,18 +579,9 @@ void leerSensores() {
   // ---------------------------------------------------
 
 // =============================================
-// PRUEBA SIMULADA DE SENSORES
+// CONTROL CON MEDICIONES REALES DE PH Y EC
 // =============================================
-
-// Simular pH bajo
-ph = 5.0;
-phOK = true;
-
-// Simular EC baja
-ec = 800;
-ecOK = true;
-
-// Evaluar condiciones
+// No sobrescribir ph, phOK, ec ni ecOK con valores simulados.
 controlarNutrientes();
   // ---------------------------------------------------
   // MONITOR SERIE

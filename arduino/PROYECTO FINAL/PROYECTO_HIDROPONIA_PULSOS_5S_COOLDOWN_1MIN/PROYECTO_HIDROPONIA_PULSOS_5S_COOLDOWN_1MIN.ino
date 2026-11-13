@@ -4,7 +4,7 @@
   ESP32 | 5 sensores | 7 reles | Wi-Fi | Render
 
   Dosificacion temporizada:
-  - Pulso de activacion: 1 segundo.
+  - Pulso de activacion: 5 segundos.
   - Cooldown despues de apagarse: 60 segundos.
   - Temporizadores independientes por rele.
 */
@@ -27,9 +27,10 @@
 // =====================================================
 
 // Reemplaza estos datos por los de tus redes Wi-Fi.
-const char* redes[][2] = {
-  {"TU_RED_WIFI_1", "TU_CLAVE_WIFI_1"},
-  {"TU_RED_WIFI_2", "TU_CLAVE_WIFI_2"}
+const char* redes[][3] = {
+  {"IPhone Ger", "gerrr123"},
+  {"Estudiantes", "educar_2018"},
+  {"Vicentin", "45414727"}
 };
 
 const char* URL_MEDICIONES =
@@ -44,8 +45,8 @@ const char* URL_CONTROLES =
 
 #define PH_PIN 34
 #define NIVEL_PIN 35
-#define DHT_PIN 4
-#define DS18B20_PIN 18
+#define DHT_PIN 25
+#define DS18B20_PIN 32
 #define TDS_PIN 33
 
 #define DHTTYPE DHT11
@@ -65,9 +66,9 @@ const uint8_t R_PH_UP = 16;
 const uint8_t R_PH_DOWN = 17;
 const uint8_t R_EC_A = 19;
 const uint8_t R_EC_B = 21;
-const uint8_t R_BOMBA = 22;
-const uint8_t R_LUZ = 23;
-const uint8_t R_COOLER = 25;
+const uint8_t R_BOMBA = 23;
+const uint8_t R_LUZ = 22;
+const uint8_t R_COOLER = 18;
 
 // Reles generales activos en LOW
 const uint8_t RELE_ON = LOW;
@@ -77,10 +78,15 @@ const uint8_t RELE_OFF = HIGH;
 // CALIBRACIONES DE SENSORES
 // =====================================================
 
-const float PH_M = 2.283;
-const float PH_B = 3.369;
+const float PH_M = 2.36593;
+const float PH_B = 3.65221;
+
+// Factor calibrado con solucion patron EC (1413 uS/cm).
+// No aplicar otro factor de EC adicional.
+const float EC_CALIBRATION_FACTOR = 1.041039;
 
 const float OFFSET_TEMP_AMBIENTE = -7.0;
+const int NIVEL_ADC_UMBRAL = 1500;
 
 // =====================================================
 // PARAMETROS PARA LECHUGA
@@ -110,7 +116,7 @@ const unsigned long CADA_CONTROLES_WEB = 2000;
 const unsigned long CADA_REINTENTO_WIFI = 10000;
 
 // Dosificacion temporizada
-const unsigned long DURACION_PULSO_RELE = 1000;  // 1 segundo
+const unsigned long DURACION_PULSO_RELE = 5000;  // 5 segundos
 const unsigned long COOLDOWN_RELE = 60000;       // 60 segundos
 
 // =====================================================
@@ -296,7 +302,7 @@ void actualizarReleTemporizado(
   rele.inicioPulso = ahora;
 
   Serial.printf(
-    "RELE GPIO %d: ACTIVADO POR 1 SEGUNDO.\n",
+    "RELE GPIO %d: ACTIVADO POR 5 SEGUNDOS.\n",
     rele.pin
   );
 }
@@ -445,7 +451,7 @@ void controlarNutrientes() {
   }
 
   Serial.println("-----------------------------------------");
-  Serial.println("PULSO DE RELES: 1 SEGUNDO");
+  Serial.println("PULSO DE RELES: 5 SEGUNDOS");
   Serial.println("COOLDOWN DESPUES DEL PULSO: 60 SEGUNDOS");
   Serial.println("=========================================");
 }
@@ -523,23 +529,22 @@ void leerSensores() {
   float vTDS =
     promedioADC(TDS_PIN) * 3.3 / 4095.0;
 
-  float tempComp = aguaOK ? tempAgua : 25.0;
+  // Misma ecuacion y voltaje que en el calibrador de EC.
+  // Primero aplicar la calibracion al valor sin compensacion.
+  float ecBase =
+    133.42 * pow(vTDS, 3)
+    - 255.86 * pow(vTDS, 2)
+    + 857.39 * vTDS;
 
-  float factorTemp =
-    1.0 + 0.02 * (tempComp - 25.0);
+  float ecCalibrada25 = ecBase * EC_CALIBRATION_FACTOR;
 
-  if (factorTemp < 0.1) {
-    factorTemp = 0.1;
-  }
+  // Compensacion aproximada a 25 C si el DS18B20 funciona.
+  // Si no hay temperatura valida, se muestra EC sin compensar.
+  float factorTemp = aguaOK ? 1.0 + 0.02 * (tempAgua - 25.0) : 1.0;
+  if (factorTemp < 0.1) factorTemp = 0.1;
 
-  float vComp = vTDS / factorTemp;
-
-  tds =
-    (133.42 * pow(vComp, 3)
-    - 255.86 * pow(vComp, 2)
-    + 857.39 * vComp) * 0.5;
-
-  ec = tds / 0.5;
+  ec = ecCalibrada25 / factorTemp;
+  tds = ec * 0.5;
 
   ecOK =
     isfinite(ec) &&
@@ -576,8 +581,11 @@ void leerSensores() {
   // EVALUACION DE PH Y EC
   // ---------------------------------------------------
 
-  controlarNutrientes();
-
+// =============================================
+// CONTROL CON MEDICIONES REALES DE PH Y EC
+// =============================================
+// No sobrescribir ph, phOK, ec ni ecOK con valores simulados.
+controlarNutrientes();
   // ---------------------------------------------------
   // MONITOR SERIE
   // ---------------------------------------------------
@@ -606,6 +614,11 @@ void leerSensores() {
   );
 
   Serial.printf(
+    "Estado del agua: %s\n",
+    nivel > NIVEL_ADC_UMBRAL ? "ALTO" : "BAJO"
+  );
+
+  Serial.printf(
     "Voltaje PH: %.3f V\n",
     voltajePH
   );
@@ -621,7 +634,7 @@ void leerSensores() {
   );
 
   Serial.printf(
-    "EC estimada: %.0f uS/cm\n",
+    "EC calibrada: %.0f uS/cm\n",
     ec
   );
 
@@ -990,6 +1003,7 @@ void setup() {
 
   Serial.println("Control de pH: ACTIVO");
   Serial.println("Control de EC: ACTIVO");
+  Serial.printf("Factor calibracion EC: %.6f\n", EC_CALIBRATION_FACTOR);
   Serial.println("Pulso de dosificacion: 1 segundo");
   Serial.println("Cooldown: 60 segundos");
   Serial.println("================================");

@@ -46,8 +46,8 @@ const uint8_t R_PH_UP = 16;
 const uint8_t R_PH_DOWN = 17;
 const uint8_t R_EC_A = 19;
 const uint8_t R_EC_B = 21;
-const uint8_t R_BOMBA = 22;
-const uint8_t R_LUZ = 23;
+const uint8_t R_BOMBA = 23;
+const uint8_t R_LUZ = 22;
 const uint8_t R_COOLER = 25;
 
 // La mayoria de modulos de rele son activos en LOW.

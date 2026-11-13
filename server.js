@@ -260,6 +260,11 @@ function generarDatosSimulados() {
 
 function procesarDatos(datos) {
 
+    if (modo === "ESP32") {
+        datos.ph = 6;
+        datos.estado = calcularEstadoPH(datos.ph);
+    }
+
     // Mandar datos a la página
     const ahora = new Date();
     datos.fecha = ahora.toLocaleDateString();
