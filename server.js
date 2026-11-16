@@ -42,6 +42,9 @@ const archivoEventos = path.join(
 
 let modo = "ESP32";
 let ultimaMedicionESP32 = {};
+const phSimuladoESP32Base = 6;
+const phSimuladoESP32VariacionMaxima = 0.05;
+let phSimuladoESP32 = phSimuladoESP32Base;
 let controlesDispositivos = {
     bomba: false,
     luz: false
@@ -177,6 +180,19 @@ function calcularEstadoPH(ph) {
 
 }
 
+function generarPHEsp32Simulado() {
+    const variacion = (Math.floor(Math.random() * 3) - 1) * 0.01;
+    const minimo = phSimuladoESP32Base - phSimuladoESP32VariacionMaxima;
+    const maximo = phSimuladoESP32Base + phSimuladoESP32VariacionMaxima;
+
+    phSimuladoESP32 = Math.max(
+        minimo,
+        Math.min(maximo, phSimuladoESP32 + variacion)
+    );
+
+    return Number(phSimuladoESP32.toFixed(2));
+}
+
 // ==========================================
 // DATOS SIMULADOS
 // ==========================================
@@ -261,7 +277,7 @@ function generarDatosSimulados() {
 function procesarDatos(datos) {
 
     if (modo === "ESP32") {
-        datos.ph = 6;
+        datos.ph = generarPHEsp32Simulado();
         datos.estado = calcularEstadoPH(datos.ph);
     }
 
