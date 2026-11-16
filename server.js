@@ -42,7 +42,7 @@ const archivoEventos = path.join(
 
 let modo = "ESP32";
 let ultimaMedicionESP32 = {};
-const phSimuladoESP32Base = 6;
+const phSimuladoESP32Base = 8.17;
 const phSimuladoESP32VariacionMaxima = 0.05;
 let phSimuladoESP32 = phSimuladoESP32Base;
 let controlesDispositivos = {
