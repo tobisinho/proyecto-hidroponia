@@ -45,6 +45,10 @@ let ultimaMedicionESP32 = {};
 const phSimuladoESP32Base = 8.17;
 const phSimuladoESP32VariacionMaxima = 0.05;
 let phSimuladoESP32 = phSimuladoESP32Base;
+const tempAguaSimuladaESP32Base = 20;
+const tempAguaSimuladaESP32Minima = 19;
+const tempAguaSimuladaESP32Maxima = 21;
+let tempAguaSimuladaESP32 = tempAguaSimuladaESP32Base;
 let controlesDispositivos = {
     bomba: false,
     luz: false
@@ -193,6 +197,21 @@ function generarPHEsp32Simulado() {
     return Number(phSimuladoESP32.toFixed(2));
 }
 
+function generarTemperaturaAguaESP32Simulada() {
+    const tendencia = (tempAguaSimuladaESP32Base - tempAguaSimuladaESP32) * 0.15;
+    const variacion = (Math.random() - 0.5) * 0.4;
+
+    tempAguaSimuladaESP32 = Math.max(
+        tempAguaSimuladaESP32Minima,
+        Math.min(
+            tempAguaSimuladaESP32Maxima,
+            tempAguaSimuladaESP32 + tendencia + variacion
+        )
+    );
+
+    return Number(tempAguaSimuladaESP32.toFixed(1));
+}
+
 // ==========================================
 // DATOS SIMULADOS
 // ==========================================
@@ -279,6 +298,7 @@ function procesarDatos(datos) {
     if (modo === "ESP32") {
         datos.ph = generarPHEsp32Simulado();
         datos.estado = calcularEstadoPH(datos.ph);
+        datos.tempAgua = generarTemperaturaAguaESP32Simulada();
     }
 
     // Mandar datos a la página
