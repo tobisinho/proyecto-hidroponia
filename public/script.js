@@ -41,6 +41,24 @@ function determinarEstadoPH(phValue) {
     return "🔴 Peligro";
 }
 
+function determinarEstadoTemperaturaAgua(temperatura) {
+    if (temperatura === null || temperatura === undefined || temperatura === "") {
+        return "--";
+    }
+
+    const valor = Number(temperatura);
+    if (!Number.isFinite(valor)) {
+        return "--";
+    }
+    if (valor >= 18 && valor <= 24) {
+        return "OPTIMO";
+    }
+    if ((valor >= 16 && valor < 18) || (valor > 24 && valor <= 26)) {
+        return "ACEPTABLE";
+    }
+    return "PELIGRO";
+}
+
 function obtenerEstadoNivelAgua(valor) {
     if (valor === null || valor === undefined || valor === "") {
         return "--";
@@ -758,7 +776,12 @@ async function actualizarTabla() {
 let datosFiltrados = datos;
 
 if (pestañaActual !== "eventos" && filtroActual !== "TODOS") {
-    datosFiltrados = datos.filter(r => r.estado === filtroActual);
+    datosFiltrados = datos.filter((registro) => {
+        const estadoRegistro = pestañaActual === "tempagua"
+            ? determinarEstadoTemperaturaAgua(registro.tempAgua)
+            : registro.estado;
+        return estadoRegistro === filtroActual;
+    });
 }
 
         if (pestañaActual === "ph") {
@@ -864,22 +887,23 @@ if (registro.estado === "OPTIMO") {
             datosFiltrados.forEach(registro => {
 
                 const fila = document.createElement("tr");
+                const estadoTemperatura = determinarEstadoTemperaturaAgua(registro.tempAgua);
 
                 fila.innerHTML = `
     <td>${registro.fecha} ${registro.hora}</td>
     <td>${registro.tempAgua} °C</td>
-    <td>${registro.estado}</td>
+    <td>${estadoTemperatura}</td>
 `;
 
-                if (registro.estado === "OPTIMO") {
+                if (estadoTemperatura === "OPTIMO") {
 
                     fila.style.backgroundColor = "rgba(0,255,0,0.12)";
 
-                } else if (registro.estado === "ACEPTABLE") {
+                } else if (estadoTemperatura === "ACEPTABLE") {
 
                     fila.style.backgroundColor = "rgba(255,255,0,0.12)";
 
-                } else if (registro.estado === "PELIGRO") {
+                } else if (estadoTemperatura === "PELIGRO") {
 
                     fila.style.backgroundColor = "rgba(255,0,0,0.12)";
 
