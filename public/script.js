@@ -306,17 +306,6 @@ function actualizarAlertas(datos) {
             }
         },
         {
-            key: "tempAgua",
-            value: Number(datos.tempAgua),
-            label: "Temperatura del agua",
-            config: {
-                rangoNormal: (v) => v >= 18 && v <= 24,
-                rangoAdvertencia: (v) => (v >= 16 && v < 18) || (v > 24 && v <= 26),
-                alertaAdvertencia: (v) => `Temperatura del agua elevada — ${formatearValor(v, " °C", 1)}`,
-                alertaPeligro: (v) => `Temperatura del agua crítica — ${formatearValor(v, " °C", 1)}`
-            }
-        },
-        {
             key: "tempAmbiente",
             value: Number(datos.tempAmbiente),
             label: "Temperatura ambiente",

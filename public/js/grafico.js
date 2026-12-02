@@ -40,7 +40,7 @@ const metricConfig = {
         backgroundColor: "rgba(245,158,11,0.15)",
         min: 0,
         max: 40,
-        rango: { min: 18, max: 24 },
+        rango: null,
         badge: "#f59e0b",
         decimales: 1
     },
@@ -287,8 +287,9 @@ function actualizarResumen(puntos, config) {
 function actualizarTituloGrafico(config) {
     chartName.textContent = config.label;
     chartBadge.style.backgroundColor = config.badge;
-    chartReference.textContent =
-        `Referencia según alertas configuradas: ${formatearValorGrafico(config.rango.min, config)}–${formatearValorGrafico(config.rango.max, config)}.`;
+    chartReference.textContent = config.rango
+        ? `Referencia según alertas configuradas: ${formatearValorGrafico(config.rango.min, config)}–${formatearValorGrafico(config.rango.max, config)}.`
+        : "";
 }
 
 function cambiarGrafico(tipo) {
